@@ -1,5 +1,7 @@
 # Guru Vibes
 
+**Dùng link workers.dev hiện tại:** làm theo [HUONG-DAN.md](HUONG-DAN.md) để triển khai bộ đầy đủ và bật chế độ vào bằng link. Phần cài đặt Pages bên dưới dành cho phương án hosting Pages.
+
 **Bật nhạc lên, kết nối cùng nhau.** Nhân viên quét QR, nhập mã văn phòng rồi gửi tên bài hát hoặc link YouTube. DJ duyệt trên máy tính kết nối loa. Điện thoại nhân viên hiển thị thông tin và tương tác, chỉ máy nhận phiên phát mới tạo trình phát.
 
 ## 1. Chuẩn bị

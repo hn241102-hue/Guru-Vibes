@@ -27,7 +27,7 @@ async function api(name, data = {}) { let r; try {
 }
 catch {
     throw Error('Mất kết nối. Hãy kiểm tra mạng rồi thử lại.');
-} const j = await r.json().catch(() => ({ message: 'Cần chạy website bằng Cloudflare Pages Functions.' })); if (!r.ok || j?.message) {
+} const j = await r.json().catch(() => ({ message: 'Chưa kết nối được API của trạm. Hãy kiểm tra bản triển khai Cloudflare.' })); if (!r.ok || j?.message) {
     const known = { 'Invalid login credentials': 'Email hoặc mật khẩu chưa đúng.', 'Anonymous sign-ins are disabled': 'Quản trị viên cần bật đăng nhập ẩn danh trong Supabase.', 'over_email_send_rate_limit': 'Đã vượt số lượt gửi email. Vui lòng thử lại sau.' };
     throw Error(r.status === 429 ? 'Đang có quá nhiều lượt truy cập. Hãy thử lại sau.' : known[j?.message] || j?.message || 'Yêu cầu chưa thành công.');
 } return j; }
@@ -53,7 +53,13 @@ async function start(code = '') { try {
 catch (e) {
     gate(e.message);
 } }
-function later() { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => refresh().catch(e => $('#notice').textContent = e.message), 350); }
+function later() { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => refresh().catch(e => {
+    if (e.message === 'Cần mã truy cập văn phòng.') {
+        liveStop?.();
+        dialog.close();
+        gate(e.message);
+    } else $('#notice').textContent = e.message;
+}), 350); }
 async function refresh() { const seq = ++req; const r = route(); const f = r === 'top' ? 'top' : r === 'me' ? (['liked', 'messages'].includes(filter) ? filter : 'mine') : r === 'studio' ? (['history', 'all'].includes(filter) ? filter : 'review') : filter; const s = await api('station_view', { f, pg, nick }); if (seq !== req)
     return; state = s; render(); player.observe(s); }
 const player = makePlayer({ studio, refresh, later, toast, get: () => state });
@@ -117,7 +123,7 @@ function studioPage() {
 function settings() {
     const s = state.settings;
     const area = (k, label, v) => '<label>' + label + '<textarea name="' + k + '">' + h(v) + '</textarea></label>';
-    open('<h2>Cài đặt trạm</h2><form id="config">' + field('name', 'Tên website', s.name, 'required maxlength="48"') + field('slogan', 'Slogan', s.slogan, 'required maxlength="120"') + field('logo', 'Đường dẫn logo HTTPS', s.logo, 'type="url"') + area('announcement', 'Thông báo trang chủ', s.announcement) + field('limit', 'Số lượt mỗi ngày (0 = tắt giới hạn)', s.limit, 'required type="number" min="0" max="999"') + Object.entries({ open: 'Nhận order', autoapprove: 'Tự duyệt bài hát và bình luận', autodj: 'Auto DJ', repeat: 'Lặp lại bài hiện tại', schedule: 'Dùng lịch phát tự động' }).map(([k, l]) => flag(k, l, s[k])).join('') + area('playlist', 'Playlist mặc định · mỗi dòng một link YouTube', s.playlist.map(v => 'https://youtu.be/' + v).join('\n')) + field('days', 'Ngày phát (thứ Hai = 1, Chủ nhật = 7)', s.days.join(',')) + area('slots', 'Khung giờ chung · mỗi dòng: 08:00 09:00 Tên chương trình', s.slots.map(v => v.join(' ')).join('\n')) + area('weekly', 'Lịch riêng · mỗi dòng: 1 08:00 09:00 Tên chương trình', Object.entries(s.weekly || {}).flatMap(([d, slots]) => slots.map(v => [d, ...v].join(' '))).join('\n')) + area('holidays', 'Ngày nghỉ · mỗi dòng YYYY-MM-DD', s.holidays.join('\n')) + field('theme', 'Chủ đề thứ Sáu', s.theme) + field('question', 'Câu hỏi hôm nay', s.question) + Object.entries(features).map(([k, l]) => flag(k, l, has(k))).join('') + '<button class="primary">Lưu cấu hình</button></form>' + (has('dj') ? '<hr><form id="delegate">' + field('uid', 'Mã thành viên nhận quyền DJ hôm nay', '', 'required') + '<button>Trao quyền</button></form>' : ''));
+    open('<h2>Cài đặt trạm</h2><form id="config">' + field('name', 'Tên website', s.name, 'required maxlength="48"') + field('slogan', 'Slogan', s.slogan, 'required maxlength="120"') + field('logo', 'Đường dẫn logo HTTPS', s.logo, 'type="url"') + area('announcement', 'Thông báo trang chủ', s.announcement) + field('limit', 'Số lượt mỗi ngày (0 = tắt giới hạn)', s.limit, 'required type="number" min="0" max="999"') + flag('requireOfficeCode', 'Yêu cầu mã truy cập văn phòng', s.requireOfficeCode !== false) + '<small>Khi tắt, bất kỳ ai có link hoặc mã QR đều có thể vào trạm và gửi order.</small>' + Object.entries({ open: 'Nhận order', autoapprove: 'Tự duyệt bài hát và bình luận', autodj: 'Auto DJ', repeat: 'Lặp lại bài hiện tại', schedule: 'Dùng lịch phát tự động' }).map(([k, l]) => flag(k, l, s[k])).join('') + area('playlist', 'Playlist mặc định · mỗi dòng một link YouTube', s.playlist.map(v => 'https://youtu.be/' + v).join('\n')) + field('days', 'Ngày phát (thứ Hai = 1, Chủ nhật = 7)', s.days.join(',')) + area('slots', 'Khung giờ chung · mỗi dòng: 08:00 09:00 Tên chương trình', s.slots.map(v => v.join(' ')).join('\n')) + area('weekly', 'Lịch riêng · mỗi dòng: 1 08:00 09:00 Tên chương trình', Object.entries(s.weekly || {}).flatMap(([d, slots]) => slots.map(v => [d, ...v].join(' '))).join('\n')) + area('holidays', 'Ngày nghỉ · mỗi dòng YYYY-MM-DD', s.holidays.join('\n')) + field('theme', 'Chủ đề thứ Sáu', s.theme) + field('question', 'Câu hỏi hôm nay', s.question) + Object.entries(features).map(([k, l]) => flag(k, l, has(k))).join('') + '<button class="primary">Lưu cấu hình</button></form>' + (has('dj') ? '<hr><form id="delegate">' + field('uid', 'Mã thành viên nhận quyền DJ hôm nay', '', 'required') + '<button>Trao quyền</button></form>' : ''));
 }
 function modalForm(id, title, body, label) { open('<h2>' + h(title) + '</h2><form id="' + id + '">' + body + '<button class="primary">' + h(label) + '</button><p data-error role="alert"></p></form>'); }
 function find(id) { return [state.current, ...state.feed, ...state.queue].find(p => p?.id === Number(id)); }
@@ -226,7 +232,7 @@ function configData(f) {
     if (result.logo && !result.logo.startsWith('https://'))
         throw Error('Logo cần dùng HTTPS.');
     result.limit = Number(data.limit);
-    for (const k of ['open', 'autoapprove', 'autodj', 'repeat', 'schedule'])
+    for (const k of ['requireOfficeCode', 'open', 'autoapprove', 'autodj', 'repeat', 'schedule'])
         result[k] = f.elements[k].checked;
     result.playlist = lines('playlist').map(s => { const v = videoId(s); if (!v)
         throw Error('Playlist có đường dẫn YouTube chưa hợp lệ.'); return v; });
@@ -362,5 +368,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
     later(); });
 setInterval(() => { if (state && (!document.hidden || player.active()))
     later(); }, 60000);
-gate('Đang kết nối với trạm…');
+$('#notice').textContent = 'Đang kết nối với trạm…';
 start();
