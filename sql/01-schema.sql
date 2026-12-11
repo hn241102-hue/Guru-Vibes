@@ -1,0 +1,17 @@
+begin;
+create schema if not exists gv;
+create extension if not exists pgcrypto with schema extensions;
+create function gv.today() returns date language sql stable as $$select (now() at time zone 'Asia/Ho_Chi_Minh')::date$$;
+create table gv.members(uid uuid primary key, admin boolean default false, dj date, joined boolean default false, blocked boolean default false, attempts int default 0, attempt_at timestamptz, last_action timestamptz);
+create table gv.config(id int primary key check(id=1), code text, settings jsonb not null, current_id bigint, playing boolean default false, pos float default 0, duration float default 0, synced timestamptz default now(), device uuid, lease timestamptz, fallback_index int default 0);
+insert into gv.config values(1,null,'{"name":"Guru Vibes","slogan":"Bật nhạc lên, kết nối cùng nhau.","open":true,"limit":3,"autoapprove":false,"autodj":true,"repeat":false,"announcement":"","theme":"Nhạc tuổi thơ","question":"Hôm nay bạn muốn nghe thể loại nhạc gì?","features":["friday","lucky","birthday","deal","confession","top","dj","question"],"playlist":[],"schedule":false,"days":[1,2,3,4,5],"holidays":[],"slots":[["08:00","09:00","Năng lượng đầu ngày"],["09:00","11:30","Tập trung làm việc"],["11:30","13:30","Thư giãn buổi trưa"],["13:30","16:00","Nhạc theo yêu cầu"],["16:00","17:30","Kết thúc ngày làm việc"]]}');
+create table gv.posts(id bigint generated always as identity primary key, uid uuid, day date default gv.today(), created timestamptz default now(), sender text not null, title text not null, artist text default '', video text check(video ~ '^[a-zA-Z0-9_-]{11}$'), recipient text default '', note text default '', mood text default '', kind text default 'song', status text default 'pending' check(status in ('pending','ready','playing','played','rejected','failed','published')), rank bigint default 0, started timestamptz, ended timestamptz);
+create index on gv.posts(day,status,rank,id);
+create index on gv.posts(uid,day);
+create table gv.reactions(post bigint references gv.posts on delete cascade, uid uuid, emoji text, day date default gv.today(),primary key(post,uid,emoji));
+create table gv.comments(id bigint generated always as identity primary key,post bigint references gv.posts on delete cascade,uid uuid,sender text,body text,parent bigint references gv.comments on delete cascade, approved boolean default false, created timestamptz default now());
+create table gv.moods(uid uuid, day date default gv.today(), mood text, primary key(uid,day));
+create table gv.answers(uid uuid,day date default gv.today(),question text,body text,primary key(uid,day,question));
+create table public.guru_signal(id int primary key check(id=1), revision bigint default 0);
+insert into public.guru_signal values(1,0);
+commit;
